@@ -1,4 +1,4 @@
-"""Tests for unified memory, decoding and the basic interpreter."""
+"""Tests for unified memory, decoding and instruction execution."""
 
 from contextlib import redirect_stderr, redirect_stdout
 import csv
@@ -8,7 +8,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from src.instruction import Instruction, parse_program
-from src.interpreter import execute_program, main, save_dump, validate_range
+from src.interpreter import (
+    execute_instruction, execute_program, main, save_dump, validate_range,
+)
 from src.machine_code import decode_instruction, encode_program
 from src.memory import MEMORY_SIZE, create_memory, read_value, write_value
 
@@ -72,10 +74,36 @@ class InterpreterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_memory(bytes(MEMORY_SIZE + 1))
 
+    def test_comparison(self):
+        """Compare greater, equal and smaller values with a memory cell."""
+        memory = create_memory(b"")
+        write_value(memory, 100, 191)
+        instruction = parse_program("GT 100")[0]
+        for value, expected in ((200, 1), (191, 0), (100, 0)):
+            with self.subTest(value=value):
+                result = execute_instruction(instruction, memory, value)
+                self.assertEqual(result, expected)
+        self.assertEqual(read_value(memory, 100), 191)
+
+    def test_comparison_example(self):
+        """Execute the comparison example and check stored results."""
+        path = Path(__file__).resolve().parents[1] / "examples" / "compare.asm"
+        code = encode_program(parse_program(path.read_text(encoding="utf-8")))
+        memory = execute_program(code)
+        self.assertEqual(memory[100:104], [191, 1, 0, 0])
+
+    def test_comparison_address(self):
+        """Use the last address directly, not as an accumulator offset."""
+        source = f"LOAD 4\nWRITE {MEMORY_SIZE - 1}\nLOAD 5\n"
+        source += f"GT {MEMORY_SIZE - 1}\nWRITE 100"
+        memory = execute_program(encode_program(parse_program(source)))
+        self.assertEqual(memory[100], 1)
+
     def test_unsupported_operation(self):
-        """Leave arithmetic execution for the fourth stage."""
+        """Reject unknown operation codes in the execution function."""
+        memory = create_memory(b"")
         with self.assertRaises(ValueError):
-            execute_program(encode_program(parse_program("GT 100")))
+            execute_instruction(Instruction(0, 0), memory, 0)
 
     def test_invalid_range(self):
         """Reject reversed or out-of-bounds memory dump ranges."""

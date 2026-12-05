@@ -13,7 +13,7 @@ from src.memory import (
 
 
 def execute_instruction(instruction, memory, accumulator):
-    """Execute a basic command and return the updated accumulator."""
+    """Execute a command and return the updated accumulator."""
     opcode, operand = instruction.a, instruction.b
     if opcode == OPCODES["LOAD"]:
         return operand
@@ -22,7 +22,9 @@ def execute_instruction(instruction, memory, accumulator):
     if opcode == OPCODES["WRITE"]:
         write_value(memory, operand, accumulator)
         return accumulator
-    raise ValueError(f"Unsupported opcode at stage 3: {opcode}")
+    if opcode == OPCODES["GT"]:
+        return int(accumulator > read_value(memory, operand))
+    raise ValueError(f"Unsupported opcode: {opcode}")
 
 
 def execute_program(code):
