@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from src.instruction import parse_program
+from src.machine_code import encode_instruction, encode_program, format_bytes
 
 
 def parse_args(argv=None):
@@ -16,23 +17,27 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-def print_fields(program):
-    """Print intermediate fields in specification order."""
+def print_bytes(program):
+    """Print the machine code of each instruction on a separate line."""
     for instruction in program:
-        print(f"A={instruction.a}, B={instruction.b}")
+        print(format_bytes(encode_instruction(instruction)))
 
 
 def main(argv=None):
-    """Read the source and perform the stage-one translation."""
+    """Read, assemble and save a source program, reporting any errors."""
     args = parse_args(argv)
     try:
+        if args.source.resolve() == args.output.resolve():
+            raise ValueError("Source and output must be different files")
         source = args.source.read_text(encoding="utf-8-sig")
         program = parse_program(source)
+        args.output.write_bytes(encode_program(program))
     except (OSError, UnicodeError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
+    print(f"Assembled instructions: {len(program)}")
     if args.test_mode:
-        print_fields(program)
+        print_bytes(program)
     return 0
 
 
